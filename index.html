@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TelCo Smart Chatbot</title>
+<style>
+/* --- BASE LAYOUT --- */
+body { font-family: "Inter", Arial, sans-serif; background:#f4f6fa; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; }
+/* NEW: Main wrapper for the dashboard and chat */
+.app-wrapper { display: flex; width: 750px; max-width: 95%; height: 80vh; min-height: 500px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.15); overflow: hidden; background: #fff; }
+
+/* --- DASHBOARD STYLES --- */
+.dashboard-container { 
+    width: 38%; 
+    background: #e9eef8; /* Light background for dashboard */
+    padding: 20px; 
+    display: flex; 
+    flex-direction: column; 
+    border-right: 1px solid #dbe4f6;
+    overflow-y: auto;
+}
+.dashboard-header { font-size: 1.5rem; font-weight: 700; color: #003366; margin-bottom: 20px; }
+.dashboard-section { margin-bottom: 25px; padding: 15px; background: #fff; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+.dashboard-section h4 { font-size: 1.1rem; color: #003366; margin-top: 0; margin-bottom: 15px; border-bottom: 1px solid #f0f1f2; padding-bottom: 8px; }
+
+/* Data Progress Bar (Reused) */
+.progress-bar { width: 100%; height: 10px; background: #ddd; border-radius: 5px; overflow: hidden; margin-top: 5px; }
+.progress-fill { height: 100%; background: #4caf50; transition: width 0.5s ease-in-out; }
+.progress-text { font-size: 0.8rem; color: #555; margin-bottom: 5px; font-weight: 500; }
+.progress-text.over-limit { color: #ff4d4d; font-weight: 700; }
+
+/* Dashboard Buttons */
+.dash-action-btn { width: 100%; padding: 12px; margin-bottom: 10px; border: none; border-radius: 8px; background: #003366; color: #fff; font-size: 1rem; cursor: pointer; transition: background 0.2s; }
+.dash-action-btn:hover { background: #00264d; }
+
+/* --- CHAT CONTAINER STYLES --- */
+.chat-container { width: 62%; background:#fff; display:flex; flex-direction:column; overflow:hidden; } /* Adjusted width */
+.chat-header { background:#003366; color:#fff; text-align:center; padding:16px; font-size:1.1rem; font-weight:600; }
+.chat-body { 
+    flex:1; 
+    padding:16px; 
+    display:flex; 
+    flex-direction:column; 
+    overflow-y:auto; 
+    scrollbar-width: thin;
+    scrollbar-color: #003366 #f4f6fa; 
+}
+.chat-body::-webkit-scrollbar { width: 8px; }
+.chat-body::-webkit-scrollbar-thumb { background-color: #003366; border-radius: 4px; }
+.chat-body::-webkit-scrollbar-track { background: #f4f6fa; }
+
+/* --- Remaining Data Footer --- */
+.data-footer { 
+    padding: 8px 16px; 
+    background: #f4f6fa; 
+    border-top: 1px solid #e5e5e5;
+    font-size: 0.9rem;
+    color: #003366;
+    font-weight: 600;
+}
+.data-footer .remaining-value { color: #4caf50; font-weight: 700; }
+.data-footer.over-limit .remaining-value { color: #ff4d4d; }
+
+/* --- Standard Chat Styles (Kept) --- */
+.message { max-width:80%; padding:10px 14px; border-radius:16px; margin-bottom:12px; line-height:1.4; animation:fadeIn 0.3s ease; }
+@keyframes fadeIn { from {opacity:0; transform:translateY(5px);} to {opacity:1; transform:translateY(0);} }
+.user { background:#003366; color:#fff; align-self:flex-end; border-bottom-right-radius:4px; }
+.bot { background:#f0f1f2; color:#333; align-self:flex-start; border-bottom-left-radius:4px; }
+.actions { background:#f9fafc; border:1px solid #e1e4e8; border-radius:12px; padding:12px; display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+.action-btn { flex:1; display:flex; align-items:center; justify-content:center; padding:10px; border-radius:8px; border:none; font-size:0.9rem; cursor:pointer; font-weight:500; transition: background 0.2s; }
+.action-btn.blue { background:#003366; color:#fff; }
+.action-btn.blue:hover { background:#00264d; }
+.action-btn.light { background:#e9eef8; color:#003366; }
+.action-btn.light:hover { background:#dbe4f6; }
+.chat-input { display:flex; align-items:center; padding:12px; border-top:1px solid #e5e5e5; background:#fff; }
+.chat-input input { flex:1; border:none; background:#f4f6fa; padding:10px 14px; border-radius:24px; outline:none; font-size:0.95rem; color:#333; }
+.send-btn { background:#ff4d4d; color:white; border:none; border-radius:50%; width:42px; height:42px; margin-left:8px; display:flex; align-items:center; justify-content:center; font-size:1.3rem; cursor:pointer; }
+.send-btn:hover { background:#e63b3b; }
+.modal { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center; opacity:0; pointer-events:none; transition:0.3s; z-index: 100; }
+.modal.active { opacity:1; pointer-events:all; }
+.modal-content { background:#fff; padding:20px; border-radius:12px; width:320px; text-align:center; box-shadow:0 4px 12px rgba(0,4px,12px,0.2); }
+input[type="number"], textarea { width:90%; padding:8px; margin-bottom:12px; border:1px solid #ccc; border-radius:8px; outline:none; font-size:0.9rem; }
+.modal-btn, .close-btn { padding:8px 14px; border-radius:8px; border:none; cursor:pointer; font-size:0.9rem; margin-top:6px; }
+.modal-btn { background:#003366; color:#fff; }
+.close-btn { background:#ff4d4d; color:#fff; }
+.modal-btn:hover { background:#00264d; }
+.close-btn:hover { background:#e63b3b; }
+.success-msg { color:green; font-weight:500; margin-top:10px; }
+.typing { font-style:italic; opacity:0.7; }
+</style>
+</head>
+<body>
+
+<div class="app-wrapper">
+
+  <div class="dashboard-container">
+    <div class="dashboard-header">Account Overview</div>
+
+    <div class="dashboard-section">
+      <h4>Data Usage</h4>
+      <div class="progress-text" id="dataProgressText">Loading data usage...</div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="dataProgressFill" style="width: 0%;"></div>
+      </div>
+    </div>
+
+    <div class="dashboard-section">
+      <h4>Account</h4>
+      <p style="margin: 5px 0; font-size: 0.95rem;">
+        Balance: <strong style="color: #ff4d4d;">$<span id="dashBalance">70</span></strong>
+      </p>
+      <p style="margin: 5px 0; font-size: 0.95rem;">
+        Plan: <strong id="dashPlanLimit">100GB</strong>
+      </p>
+      <button class="dash-action-btn" onclick="openModal('payModal')">💳 Pay Bill</button>
+      <button class="dash-action-btn" onclick="openModal('disputeModal')">❗ Submit Dispute</button>
+    </div>
+
+    <div class="dashboard-section">
+      <h4>Quick Actions</h4>
+      <button class="dash-action-btn" onclick="showInvoiceModal()">📄 Export/View Invoices</button>
+      <button class="dash-action-btn" onclick="handleAction('Upgrade Plan')">🚀 Upgrade Plan</button>
+    </div>
+  </div>
+  <div class="chat-container">
+    <div class="chat-header">TelCo Smart Assistant</div>
+  
+    <div class="chat-body" id="chatBody">
+      <div class="message bot">Hi! I'm your TelCo assistant. How can I help you today?</div>
+    </div>
+
+    <div class="data-footer" id="dataFooter">
+        Data: <span class="remaining-value" id="footerRemainingData">--</span>
+    </div>
+
+    <div class="chat-input">
+      <input type="text" id="userInput" placeholder="Type your question...">
+      <button class="send-btn" id="sendBtn">➜</button>
+    </div>
+  </div>
+  </div>
+
+<div class="modal" id="payModal">
+  <div class="modal-content">
+    <h3>💳 Pay Bill</h3>
+    <p>Enter payment amount:</p>
+    <input type="number" id="payAmount" min="1">
+    <button class="modal-btn" id="confirmPay">Confirm Payment</button>
+    <div class="success-msg" id="paySuccess"></div>
+    <button class="close-btn" data-close>Close</button>
+  </div>
+</div>
+
+<div class="modal" id="invoiceModal">
+  <div class="modal-content">
+    <h3>📄 Past Invoices</h3>
+    <div id="invoiceList"></div>
+    <button class="close-btn" data-close>Close</button>
+  </div>
+</div>
+
+<div class="modal" id="disputeModal">
+  <div class="modal-content">
+    <h3>❗ Submit Dispute</h3>
+    <textarea id="disputeText" rows="3" placeholder="Describe your issue"></textarea>
+    <button class="modal-btn" id="submitDispute">Submit Dispute</button>
+    <div class="success-msg" id="disputeSuccess"></div>
+    <button class="close-btn" data-close>Close</button>
+  </div>
+</div>
+
+<script>
+const chatBody = document.getElementById("chatBody");
+const userInput = document.getElementById("userInput");
+const sendBtn = document.getElementById("sendBtn");
+const dataFooter = document.getElementById("dataFooter");
+const footerRemainingData = document.getElementById("footerRemainingData");
+
+// Dashboard Elements
+const dashBalance = document.getElementById("dashBalance");
+const dashPlanLimit = document.getElementById("dashPlanLimit");
+
+
+// Define an initial plan data limit
+const INITIAL_DATA_LIMIT = 100; // GB
+
+const sessionMemory = {
+  balance: 70,
+  // Initial usage: 90GB used (out of 100GB limit)
+  usage: { data: 90, mins: 600, messages: 250 }, 
+  plan: { base:50, extraData:10, data_limit_gb: INITIAL_DATA_LIMIT }, 
+  invoices: [],
+  disputes: [],
+  conversationHistory: [],
+  lastAction: null
+};
+
+// Save/load chat history - DISABLED to force restart on reload
+function saveChat() { /* localStorage.setItem("chatHistory", chatBody.innerHTML); */ }
+function loadChat() { /* if(localStorage.getItem("chatHistory")) chatBody.innerHTML = localStorage.getItem("chatHistory"); */ }
+/* window.onload = loadChat; */
+
+// Function to update the data usage progress bar AND footer
+function updateProgressBar() {
+  const used = sessionMemory.usage.data;
+  const limit = sessionMemory.plan.data_limit_gb;
+  const percentage = Math.min(100, (used / limit) * 100);
+  const remaining = Math.max(0, limit - used);
+
+  const fill = document.getElementById("dataProgressFill");
+  const text = document.getElementById("dataProgressText");
+
+  // Update Dashboard Progress Bar
+  fill.style.width = `${percentage}%`;
+  text.classList.remove("over-limit");
+  fill.style.backgroundColor = (used >= limit) ? '#ff4d4d' : '#4caf50';
+
+  let textContent = `Used: ${used}GB / ${limit}GB`;
+  let footerText = `${remaining} GB Remaining`;
+
+  if (used >= limit) {
+    textContent = `⚠️ Used: ${used}GB / ${limit}GB`;
+    footerText = `${Math.abs(limit - used)} GB OVER LIMIT`;
+    text.classList.add("over-limit");
+    dataFooter.classList.add("over-limit");
+  } else {
+    dataFooter.classList.remove("over-limit");
+  }
+
+  text.textContent = textContent;
+  footerRemainingData.textContent = footerText;
+
+  // Update Dashboard Account Info
+  dashPlanLimit.textContent = `${limit}GB`;
+  dashBalance.textContent = sessionMemory.balance.toFixed(2);
+}
+
+
+// Add message (UPDATED: Added smooth scrolling behavior)
+function addMessage(text, sender){
+  const msg=document.createElement("div");
+  msg.classList.add("message",sender);
+  msg.innerHTML=text; // Use innerHTML for bolding/formatting
+  chatBody.appendChild(msg);
+  /* Scroll smoothly to the bottom after adding the message */
+  chatBody.scrollTo({ top: chatBody.scrollHeight, behavior: 'smooth' });
+}
+
+// Typing indicator (rest of functions remain largely the same)
+function showTypingIndicator(callback){
+  const typing=document.createElement("div");
+  typing.classList.add("message","bot","typing");
+  typing.textContent="🤖 Bot is typing...";
+  chatBody.appendChild(typing);
+  /* Scroll smoothly to the typing indicator */
+  chatBody.scrollTo({ top: chatBody.scrollHeight, behavior: 'smooth' });
+  setTimeout(()=>{
+    chatBody.removeChild(typing);
+    callback();
+  },700);
+}
+
+// Fallback messages
+const generativePatterns=[
+  "I see! Let me look into that for you...",
+  "Got it, checking your account details now.",
+  "Interesting, let me handle that and get back to you.",
+  "Thanks for letting me know. I’ll find the best solution.",
+  "Hmm… I’m on it! Just a moment."
+];
+
+// Action map
+const actionsMap = {
+  "Pay Bill": () => openModal("payModal"),
+  "Export Invoice": () => showInvoiceModal(),
+  "Start Dispute": () => openModal("disputeModal"),
+  "Check Usage": () => { showUsage(); suggestPlan(); },
+  "Explain Fees": () => showFees(),
+  "View Breakdown": () => showBreakdown(),
+  "Upgrade Plan": () => upgradePlan()
+};
+
+// Detect intent 
+function detectIntent(input){
+  const text=input.toLowerCase();
+  let topic="unknown";
+  if(/pay|payment|bill/.test(text)) topic="payment";
+  else if(/charge|high|unexpected/.test(text)) topic="charges";
+  else if(/export|invoice|statement/.test(text)) topic="invoice";
+  else if(/usage|data|minutes|voice/.test(text)) topic="usage";
+  else if(/fees|explain|extra/.test(text)) topic="fees";
+  else if(/dispute|problem|issue/.test(text)) topic="dispute";
+
+  sessionMemory.conversationHistory.push(topic);
+  if(sessionMemory.conversationHistory.length>15) sessionMemory.conversationHistory.shift();
+
+  let response="", actions=[];
+  switch(topic){
+    case "payment": response=`Balance: $${sessionMemory.balance.toFixed(2)}. Ready to pay?`; actions=["Pay Bill"]; break;
+    case "charges": response="Review charges or start a dispute?"; actions=["View Breakdown","Start Dispute"]; break;
+    case "invoice": response="View or export invoices?"; actions=["Export Invoice"]; break;
+    case "usage": response=`Usage: ${sessionMemory.usage.data}GB Data, ${sessionMemory.usage.mins} Voice Minutes, ${sessionMemory.usage.messages} msgs.`; actions=["Check Usage","Explain Fees"]; break;
+    case "fees": response=`Plan fees: $${sessionMemory.plan.base} base, $${sessionMemory.plan.extraData} extra.`; actions=["Explain Fees","Pay Bill"]; break;
+    case "dispute": response="Submit a dispute using the form."; actions=["Start Dispute"]; break;
+    default: response=generativePatterns[Math.floor(Math.random()*generativePatterns.length)]; actions=["Pay Bill","Export Invoice","Start Dispute","Check Usage","Explain Fees"]; break;
+  }
+  return {msg:response, actions};
+}
+
+// Render buttons (Unchanged)
+function renderActionButtons(actions){
+  const wrapper=document.createElement("div");
+  wrapper.classList.add("actions");
+  actions.forEach(a=>{
+    const btn=document.createElement("button");
+    btn.classList.add("action-btn","light");
+    btn.textContent=a;
+    btn.onclick = ()=>{ addMessage(a,"user"); handleAction(a); };
+    wrapper.appendChild(btn);
+  });
+  chatBody.appendChild(wrapper);
+}
+
+// Handle actions (Unchanged)
+function handleAction(action){
+  sessionMemory.lastAction=action;
+  if(actionsMap[action]) actionsMap[action]();
+  else addMessage(generativePatterns[Math.floor(Math.random()*generativePatterns.length)],"bot");
+}
+
+// Send message (Unchanged)
+function handleSend(){
+  const text=userInput.value.trim(); if(!text) return;
+  addMessage(text,"user"); userInput.value="";
+  const result=detectIntent(text);
+  showTypingIndicator(()=>{ addMessage(result.msg,"bot"); if(result.actions) renderActionButtons(result.actions); });
+}
+sendBtn.onclick=handleSend;
+userInput.addEventListener("keypress", e=>{ if(e.key==="Enter") handleSend(); });
+
+// === MODALS ===
+const modals=document.querySelectorAll(".modal");
+function openModal(id){ 
+  document.getElementById(id).classList.add("active"); 
+  document.getElementById(`${id.replace('Modal', '')}Success`).textContent = ''; // Clear prior success message
+}
+
+function closeModal(actionCompleted = null){ 
+  modals.forEach(m=>m.classList.remove("active")); 
+  
+  if (actionCompleted) {
+      setTimeout(() => {
+          let response = "What else can I help you with?";
+          let actions = ["Check Usage", "Pay Bill", "Export Invoice"];
+          
+          if (actionCompleted === 'payment') {
+              response = "Perfect! Your payment is recorded. Would you like to check your new balance or view an invoice?";
+              actions = ["Check Usage", "Export Invoice", "Start Dispute"];
+          } else if (actionCompleted === 'dispute') {
+              response = "Your dispute is submitted! Is there anything else about your account or usage you need to check?";
+              actions = ["Check Usage", "Explain Fees", "Pay Bill"];
+          }
+
+          addMessage(response, "bot");
+          renderActionButtons(actions);
+      }, 300);
+  }
+}
+document.querySelectorAll("[data-close]").forEach(btn=>btn.addEventListener("click", () => closeModal())); 
+window.addEventListener("click", e=>{ if(e.target.classList.contains("modal")) closeModal(); });
+
+// Payment modal (UPDATED: Updates dashboard balance)
+document.getElementById("confirmPay").onclick=()=>{
+  const amt=parseFloat(document.getElementById("payAmount").value);
+  const msg=document.getElementById("paySuccess");
+  if(!amt || amt<=0){ msg.textContent="⚠️ Enter valid amount."; return; }
+  if(amt>sessionMemory.balance){ msg.textContent=`⚠️ Exceeds balance $${sessionMemory.balance.toFixed(2)}`; return; }
+  
+  sessionMemory.balance-=amt;
+  sessionMemory.invoices.push({amount:amt.toFixed(2), date:new Date().toLocaleDateString()});
+  
+  msg.textContent=`✅ Paid $${amt.toFixed(2)}. Remaining $${sessionMemory.balance.toFixed(2)}`;
+  
+  updateProgressBar(); // Update dashboard balance display
+
+  setTimeout(()=>{ 
+    addMessage(`💳 Payment of **$${amt.toFixed(2)}** processed. Remaining balance: **$${sessionMemory.balance.toFixed(2)}**`,"bot"); 
+    closeModal('payment'); 
+  },500);
+}
+
+// Invoice modal (Unchanged logic, minor text updates for clarity)
+function showInvoiceModal(){
+  const list=document.getElementById("invoiceList"); list.innerHTML="";
+  if(sessionMemory.invoices.length===0){ list.innerHTML="<p>No invoices yet. Pay a bill to generate one!</p>"; } 
+  else{ 
+      sessionMemory.invoices.forEach((i,idx)=>{ 
+          list.innerHTML+=`<p>${idx+1}. $${i.amount} - ${i.date} <button class="action-btn light" style="padding: 4px 8px; font-size: 0.8em;" onclick="addMessage('Downloading invoice ${idx+1} for $${i.amount}...', 'user'); closeModal(); setTimeout(()=>addMessage('📄 Invoice ${idx+1} for **$${i.amount}** downloaded successfully.', 'bot'), 300);">Download</button></p>`; 
+      }); 
+  }
+  openModal("invoiceModal");
+}
+
+// Dispute modal (Unchanged logic)
+document.getElementById("submitDispute").onclick=()=>{
+  const text=document.getElementById("disputeText").value.trim();
+  const msg=document.getElementById("disputeSuccess");
+  if(text.length<5){ msg.textContent="⚠️ Provide more details."; return; }
+  sessionMemory.disputes.push({issue:text,date:new Date().toLocaleString()});
+  msg.textContent="✅ Dispute submitted!";
+  setTimeout(()=>{ addMessage("📝 Dispute submitted. Our team will review within 24h.","bot"); closeModal('dispute'); },500);
+}
+
+// Show usage, fees, breakdown (Unchanged logic)
+function showUsage(){ 
+  addMessage(`📊 Usage: **${sessionMemory.usage.data}GB Data**, ${sessionMemory.usage.mins} Voice Minutes, ${sessionMemory.usage.messages} msgs. Limit is **${sessionMemory.plan.data_limit_gb}GB**.`,"bot"); 
+  updateProgressBar();
+}
+function showFees(){ addMessage(`💰 Fees: Base **$${sessionMemory.plan.base}**, Extra **$${sessionMemory.plan.extraData}**`,"bot"); }
+function showBreakdown(){ addMessage(`📑 Charges breakdown: Base **$${sessionMemory.plan.base}** + Extra **$${sessionMemory.plan.extraData}** + Taxes **$5**`,"bot"); }
+
+// Suggest plan based on usage (Unchanged logic)
+function suggestPlan(){
+  const u=sessionMemory.usage, p=sessionMemory.plan;
+  let suggestions=[];
+  if(u.data >= p.data_limit_gb * 0.9) suggestions.push(`💡 You are near your data limit (${u.data}GB used). Consider upgrading!`);
+  if(u.mins>500) suggestions.push(`💡 You are exceeding your voice minutes.`);
+  if(u.messages>200) suggestions.push(`💡 Your messages are high. A plan with unlimited messages is recommended.`);
+  suggestions.forEach(s=>addMessage(s,"bot"));
+  if(suggestions.length) renderActionButtons(["Upgrade Plan"]);
+}
+
+// Upgrade Plan (UPDATED: Increases data limit and refreshes the bar)
+function upgradePlan(){
+  const NEW_DATA_LIMIT = sessionMemory.plan.data_limit_gb + 100;
+  
+  sessionMemory.plan.data_limit_gb = NEW_DATA_LIMIT; 
+  sessionMemory.plan.base=100; 
+  sessionMemory.plan.extraData=20;
+
+  addMessage("🎉 Your plan has been upgraded successfully! Your new data limit is **" + NEW_DATA_LIMIT + "GB**!","bot");
+  
+  updateProgressBar(); 
+}
+
+// Run updateProgressBar and update dashboard balance on page load to initialize all displays
+window.addEventListener('load', updateProgressBar);
+</script>
+</body>
+</html>
